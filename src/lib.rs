@@ -5,9 +5,14 @@
 //! frames, and strict RFC 6455 §7.4 close-code verification without any async runtime
 //! or HTTP crate lock-in.
 
+#![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs, missing_debug_implementations)]
 #![cfg_attr(doc, deny(rustdoc::broken_intra_doc_links))]
+
+extern crate alloc;
+#[cfg(feature = "std")]
+extern crate std;
 
 pub mod frame;
 pub mod handshake;

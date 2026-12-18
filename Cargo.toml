@@ -11,7 +11,11 @@ description  = "Pure-Rust, runtime-agnostic sans-IO RFC 6455 WebSocket core: HTT
 keywords     = ["websocket", "rfc6455", "sans-io", "framing", "protocol"]
 categories   = ["network-programming", "web-programming::websocket", "encoding"]
 
+[features]
+default = ["std"]
+std = ["base64/std", "bytes/std", "sha1/std"]
+
 [dependencies]
-base64 = "0.22"
-bytes  = "1"
-sha1   = "0.10"
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+bytes  = { version = "1", default-features = false }
+sha1   = { version = "0.10", default-features = false }

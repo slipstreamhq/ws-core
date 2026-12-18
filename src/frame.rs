@@ -1,7 +1,9 @@
 //! RFC 6455 WebSocket wire framing, continuation reassembly, close-code verification,
 //! and incremental fail-fast UTF-8 validation.
 
+use alloc::{borrow::ToOwned, format, string::String, vec::Vec};
 use core::{fmt, time::Duration};
+#[cfg(feature = "std")]
 use std::io;
 
 use bytes::{Buf, Bytes, BytesMut};
@@ -150,6 +152,7 @@ pub enum WsError {
     /// WebSocket connection or outbound channel is closed.
     Closed,
     /// Underlying socket I/O failure.
+    #[cfg(feature = "std")]
     Io(io::Error),
 }
 
@@ -160,7 +163,9 @@ impl WsError {
         match self {
             Self::PayloadTooLarge => 1009,
             Self::InvalidUtf8 => 1007,
-            Self::Protocol(_) | Self::Full | Self::Closed | Self::Io(_) => 1002,
+            Self::Protocol(_) | Self::Full | Self::Closed => 1002,
+            #[cfg(feature = "std")]
+            Self::Io(_) => 1002,
         }
     }
 }
@@ -173,13 +178,15 @@ impl fmt::Display for WsError {
             Self::InvalidUtf8 => write!(f, "WebSocket text payload is not valid UTF-8"),
             Self::Full => write!(f, "WebSocket outbound queue is full"),
             Self::Closed => write!(f, "WebSocket connection closed"),
+            #[cfg(feature = "std")]
             Self::Io(err) => write!(f, "WebSocket I/O error: {err}"),
         }
     }
 }
 
-impl std::error::Error for WsError {}
+impl core::error::Error for WsError {}
 
+#[cfg(feature = "std")]
 impl From<io::Error> for WsError {
     fn from(err: io::Error) -> Self {
         Self::Io(err)
@@ -203,7 +210,12 @@ pub struct RawWsFrame {
 ///
 /// Server-to-client frames MUST pass `mask_key = None`; client-to-server frames MUST pass
 /// `mask_key = Some(random_4_bytes)` per RFC 6455 §5.1.
-pub fn encode_ws_frame(fin: bool, opcode: u8, mask_key: Option<[u8; 4]>, payload: &[u8]) -> Vec<u8> {
+pub fn encode_ws_frame(
+    fin: bool,
+    opcode: u8,
+    mask_key: Option<[u8; 4]>,
+    payload: &[u8],
+) -> Vec<u8> {
     let len = payload.len();
     let header_extra = if len < 126 {
         0
@@ -453,7 +465,9 @@ impl WsMessageAssembler {
         match frame.opcode {
             OPCODE_PING => Ok(Some(WsMessage::Ping(frame.payload))),
             OPCODE_PONG => Ok(Some(WsMessage::Pong(frame.payload))),
-            OPCODE_CLOSE => decode_close_payload(&frame.payload).map(|cf| Some(WsMessage::Close(cf))),
+            OPCODE_CLOSE => {
+                decode_close_payload(&frame.payload).map(|cf| Some(WsMessage::Close(cf)))
+            }
             OPCODE_TEXT | OPCODE_BINARY => {
                 if self.pending_opcode.is_some() {
                     return Err(WsError::Protocol(
@@ -489,10 +503,7 @@ impl WsMessageAssembler {
                         "unexpected continuation frame without initial data frame".into(),
                     ));
                 };
-                if self
-                    .pending_bytes
-                    .len()
-                    .saturating_add(frame.payload.len())
+                if self.pending_bytes.len().saturating_add(frame.payload.len())
                     > self.max_message_bytes
                 {
                     self.reset();

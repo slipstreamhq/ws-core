@@ -1,5 +1,6 @@
 //! Transport-agnostic RFC 6455 HTTP/1.1 WebSocket upgrade handshake helpers.
 
+use alloc::{borrow::ToOwned, format, string::String};
 use core::fmt;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
@@ -52,7 +53,7 @@ impl fmt::Display for WsHandshakeError {
     }
 }
 
-impl std::error::Error for WsHandshakeError {}
+impl core::error::Error for WsHandshakeError {}
 
 /// Computes the RFC 6455 §4.2.2 `Sec-WebSocket-Accept` header value for `sec_websocket_key`.
 pub fn compute_websocket_accept(sec_websocket_key: &str) -> String {
