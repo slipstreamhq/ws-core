@@ -16,6 +16,7 @@ extern crate std;
 
 pub mod frame;
 pub mod handshake;
+pub mod session;
 
 pub use crate::{
     frame::{
@@ -30,4 +31,5 @@ pub use crate::{
         encode_client_handshake_request, find_http_header_end, validate_client_handshake_headers,
         validate_server_handshake_response, verify_websocket_accept,
     },
+    session::{WsRole, WsSession, WsStep},
 };
